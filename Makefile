@@ -32,7 +32,7 @@ PHP_VERSIONS ?= 8.6 8.5 8.4
 GO_VERSIONS ?= 1.27
 # Go toolchain the images build with (knot-caddy, the FrankenPHP builder);
 # GO_VERSIONS above is the Go line knot-go ships to developers.
-GO_BUILD_VERSION ?= 1.27.4
+GO_BUILD_VERSION ?= 1.27.5
 PYTHON_VERSIONS ?= 3.14
 NODE_VERSIONS ?= 24 26
 KNOT_ALPINE_VERSIONS ?= 3.24
@@ -49,7 +49,7 @@ VMAUTH_VERSION ?= 1.156.0
 ALPINE_VERSION ?= 3.20
 CADDY_VERSION ?= 2.11.4
 FRANKENPHP_VERSIONS ?= 8.5 8.6
-SCRIPTLING_VERSIONS ?= 0.44.0
+SCRIPTLING_VERSIONS ?= 0.46.2
 FRANKENSCRIPTLING_VERSIONS ?= 8.6 8.5
 
 BUILD_DATE ?= $(shell date -u +'%Y%m%d')
