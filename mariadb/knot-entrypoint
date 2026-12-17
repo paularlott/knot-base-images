@@ -32,14 +32,25 @@ if [ "${KNOT_SERVER:-}" ]; then
     *) echo >&2 "error: unsupported architecture: '$ARCH'"; exit 1 ;;
   esac
 
-  echo "Fetching agent binary for $ARCH"
+  if [ -n "${KNOT_AGENT_DIAL:-}" ]; then
+    # Isolated space: there is no network, so the server has already copied
+    # the agent binary into place; don't download over it
+    if [ ! -s /usr/local/bin/knot ]; then
+      echo >&2 "error: KNOT_AGENT_DIAL is set but no agent binary was provided at /usr/local/bin/knot"
+      exit 1
+    fi
+    echo "Using provided agent binary for $ARCH"
+  else
+    echo "Fetching agent binary for $ARCH"
 
-  # Download the application from the server
-  resolve_opt=""
-  if [ -n "${KNOT_SERVER_RESOLVE:-}" ]; then resolve_opt="--resolve ${KNOT_SERVER_RESOLVE}"; fi
-  if ! curl -sSLk $resolve_opt ${KNOT_SERVER}/agents/$url.zip | funzip > /usr/local/bin/knot; then
-    echo >&2 "error: failed to fetch agent binary"
-    exit 1
+    # Download the application from the server, always, so a restarted
+    # container picks up an agent that matches the server
+    resolve_opt=""
+    if [ -n "${KNOT_SERVER_RESOLVE:-}" ]; then resolve_opt="--resolve ${KNOT_SERVER_RESOLVE}"; fi
+    if ! curl -sSLk $resolve_opt ${KNOT_SERVER}/agents/$url.zip | funzip > /usr/local/bin/knot; then
+      echo >&2 "error: failed to fetch agent binary"
+      exit 1
+    fi
   fi
   chmod +x /usr/local/bin/knot
 
