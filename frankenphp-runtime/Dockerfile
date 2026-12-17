@@ -82,31 +82,36 @@ RUN --mount=type=cache,sharing=private,target=/var/cache/apt \
     chmod +x /usr/local/bin/gosu \
   \
   # PHP extensions — mirror the module set from the knot-php image.
-  # Base image already provides mbstring, curl, iconv, pdo, xml/dom, sodium,
-  # sqlite, zlib and pear/pecl. On the frankenscriptling base, which has no
-  # compiler, install-php-extensions brings in the toolchain and removes it
-  # again. xdebug ships disabled: its zz-xdebug.ini.disabled is enabled by
-  # phpenxdebug. spx is left out when INCLUDE_SPX=0 (the frankenscriptling
-  # images) and on PHP 8.6, which no spx release or branch supports yet.
-  # phpredis and xdebug support PHP 8.6 only on their development branches,
-  # so on 8.6 they are built from the pinned commits below (phpredis cloned
-  # with its liblzf submodule, which a GitHub tarball lacks). Move 8.6 back
-  # to install-php-extensions once releases support it.
-  && PECL_EXTENSIONS="redis xdebug" \
+  # Base image already provides curl, iconv, pdo, xml/dom, sodium, sqlite and
+  # zlib (and, before PHP 8.6, mbstring and pear/pecl). On the
+  # frankenscriptling base, which has no compiler, install-php-extensions
+  # brings in the toolchain and removes it again. xdebug ships disabled: its
+  # zz-xdebug.ini.disabled is enabled by phpenxdebug. spx is left out when
+  # INCLUDE_SPX=0 (the frankenscriptling images) and on PHP 8.6, which no spx
+  # release or branch supports yet.
+  # The PHP 8.6 base has no pear/pecl, so install-php-extensions would have
+  # to bootstrap PEAR from pear.php.net for any PECL module; on 8.6 the PECL
+  # modules are built from pinned commits below instead (phpredis cloned with
+  # its liblzf submodule, which a GitHub tarball lacks). phpredis and xdebug
+  # support PHP 8.6 only on their development branches; mailparse is its
+  # 3.2.2 release (v3.2.2 tag). Move 8.6 back to install-php-extensions once
+  # phpredis and xdebug have 8.6 releases and PECL installs work there.
+  && PECL_EXTENSIONS="redis xdebug mailparse" \
   && SPX_EXTENSION="spx" \
   && if [ "$INCLUDE_SPX" = "0" ]; then SPX_EXTENSION=""; fi \
   && if php -r 'exit(PHP_VERSION_ID >= 80600 ? 0 : 1);'; then PECL_EXTENSIONS=""; SPX_EXTENSION=""; fi \
   && install-php-extensions \
-    bcmath exif gd gettext mailparse mysqli opcache \
+    bcmath exif gd gettext mbstring mysqli opcache \
     pdo_mysql pdo_pgsql pgsql sockets zip $PECL_EXTENSIONS $SPX_EXTENSION \
   && if [ -z "$PECL_EXTENSIONS" ]; then \
        PHPREDIS_COMMIT=a6ce1e60b3e81ce3b25174aa5aaefd5590dc64fd; \
        XDEBUG_COMMIT=5e19866c1766e38c527f9f94faa170370dc4209f; \
+       MAILPARSE_COMMIT=949997fdac5659efb2a9dc9a9c83f44fb5ca4696; \
        TOOLCHAIN=""; command -v cc >/dev/null || TOOLCHAIN="$PHPIZE_DEPS"; \
        command -v git >/dev/null || TOOLCHAIN="$TOOLCHAIN git"; \
        apt-get update -y \
        && if [ -n "$TOOLCHAIN" ]; then apt-get install -y $TOOLCHAIN; fi \
-       && for ext in "phpredis/phpredis $PHPREDIS_COMMIT" "xdebug/xdebug $XDEBUG_COMMIT"; do \
+       && for ext in "phpredis/phpredis $PHPREDIS_COMMIT" "xdebug/xdebug $XDEBUG_COMMIT" "php/pecl-mail-mailparse $MAILPARSE_COMMIT"; do \
             set -- $ext; \
             git init -q /tmp/ext \
             && git -C /tmp/ext fetch -q --depth 1 "https://github.com/$1" "$2" \
@@ -116,7 +121,7 @@ RUN --mount=type=cache,sharing=private,target=/var/cache/apt \
             && rm -rf /tmp/ext \
             || exit 1; \
           done \
-       && docker-php-ext-enable redis \
+       && docker-php-ext-enable redis mailparse \
        && if [ -n "$TOOLCHAIN" ]; then apt-get purge -y --auto-remove $TOOLCHAIN; fi; \
      fi \
   && rm -f "$PHP_INI_DIR/conf.d/docker-php-ext-xdebug.ini" \
